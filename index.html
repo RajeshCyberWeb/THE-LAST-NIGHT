@@ -1,0 +1,383 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="THE LAST NIGHT - A 2D pixel-art horror survival game playable in your browser." />
+  <title>THE LAST NIGHT</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main id="game-viewport" aria-label="THE LAST NIGHT Game Screen">
+    <!-- Single Fullscreen Canvas (Animated Horror Menu BG + Live Game World) -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Dynamic Crimson Damage & Low-Health Horror Vignette -->
+    <div id="damage-overlay" class="damage-overlay" aria-hidden="true"></div>
+
+    <!-- Atmospheric CRT Scanlines & Vignette Overlay -->
+    <div id="crt-overlay" class="crt-overlay" aria-hidden="true"></div>
+
+    <!-- ====================================================================
+         MAIN MENU OVERLAY
+         ==================================================================== -->
+    <section id="main-menu" class="ui-screen active" aria-label="Main Menu">
+      <div class="menu-panel">
+        <header class="menu-header">
+          <p class="menu-eyebrow">MIDNIGHT // ABANDONED FACILITY</p>
+          <h1 class="game-title">THE LAST NIGHT</h1>
+          <p class="game-tagline">Explore the dark. Uncover the truth. Escape alive.</p>
+        </header>
+
+        <nav class="menu-nav" aria-label="Main Menu Options">
+          <button id="btn-new-game" class="ui-btn primary" type="button">New Game</button>
+          <button id="btn-continue" class="ui-btn" type="button" disabled title="No saved progress found">Continue Game</button>
+          <button id="btn-settings" class="ui-btn" type="button">Settings</button>
+          <button id="btn-how-to-play" class="ui-btn" type="button">How to Play</button>
+          <button id="btn-credits" class="ui-btn" type="button">Credits</button>
+        </nav>
+
+        <footer class="menu-footer">
+          <span id="save-status-text">NO SAVE DATA</span>
+          <span id="menu-best-score">BEST SCORE: 0</span>
+        </footer>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         IN-GAME HUD OVERLAY
+         ==================================================================== -->
+    <section id="game-hud" class="ui-screen hidden" aria-label="Game Heads-Up Display">
+      <!-- Top Bar -->
+      <div class="hud-top">
+        <div class="hud-left-group">
+          <div class="hud-card">
+            <span class="hud-label">LOCATION</span>
+            <span id="hud-level" class="hud-title">LEVEL 1: ABANDONED BUILDING</span>
+            <span id="hud-objective" class="hud-sub">Explore the dark rooms and find the first key.</span>
+          </div>
+
+          <div class="hud-vitals">
+            <div class="meter-box">
+              <div class="meter-header">
+                <span>HEALTH</span>
+                <span id="hud-health-text">100%</span>
+              </div>
+              <div class="meter-track">
+                <div id="hud-health-bar" class="meter-fill health-fill" style="width: 100%;"></div>
+              </div>
+            </div>
+
+            <div class="meter-box">
+              <div class="meter-header">
+                <span>BATTERY <em id="hud-flashlight-state" class="badge-on">ON</em></span>
+                <span id="hud-battery-text">100%</span>
+              </div>
+              <div class="meter-track">
+                <div id="hud-battery-bar" class="meter-fill battery-fill" style="width: 100%;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-right-group">
+          <div class="hud-stats">
+            <div class="stat-pill">
+              <span class="hud-label">TIME</span>
+              <span id="hud-timer" class="hud-mono">00:00</span>
+            </div>
+            <div class="stat-pill">
+              <span class="hud-label">SCORE</span>
+              <span id="hud-score" class="hud-mono">0</span>
+            </div>
+          </div>
+          <button id="btn-hud-pause" class="hud-pause-btn" type="button" title="Pause Game (ESC)">II PAUSE</button>
+        </div>
+      </div>
+
+      <!-- Dynamic Story / Interaction Prompt Banner -->
+      <div id="hud-message" class="hud-message hidden" role="status" aria-live="polite"></div>
+
+      <!-- Bottom Bar (Inventory + Desktop Controls Hint) -->
+      <div class="hud-bottom">
+        <div class="inventory-bar" aria-label="Inventory">
+          <span class="hud-label">INVENTORY</span>
+          <div id="hud-inventory" class="inventory-slots">
+            <span class="inv-empty">Empty</span>
+          </div>
+        </div>
+        <div class="hud-controls-hint">
+          <span>WASD / Arrows: Move</span>
+          <span>E: Interact</span>
+          <span>F: Flashlight</span>
+          <span>ESC: Pause</span>
+        </div>
+      </div>
+
+      <!-- Responsive Mobile Touch Controls -->
+      <div id="mobile-controls" class="mobile-controls hidden" aria-label="Mobile Touch Controls">
+        <div class="touch-dpad">
+          <button class="touch-btn dpad-up" data-dir="up" type="button" aria-label="Move Up">&uarr;</button>
+          <button class="touch-btn dpad-left" data-dir="left" type="button" aria-label="Move Left">&larr;</button>
+          <button class="touch-btn dpad-down" data-dir="down" type="button" aria-label="Move Down">&darr;</button>
+          <button class="touch-btn dpad-right" data-dir="right" type="button" aria-label="Move Right">&rarr;</button>
+        </div>
+        <div class="touch-actions">
+          <button id="touch-interact" class="touch-btn action-btn" type="button">E<span>USE</span></button>
+          <button id="touch-flashlight" class="touch-btn action-btn" type="button">F<span>LIGHT</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         PAUSE MENU OVERLAY
+         ==================================================================== -->
+    <div id="pause-menu" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pause-heading">
+      <div class="modal-box compact">
+        <h2 id="pause-heading" class="modal-title">GAME PAUSED</h2>
+        <p class="modal-desc">Catch your breath. The shadows are still watching.</p>
+        <div class="modal-stack">
+          <button id="btn-resume" class="ui-btn primary" type="button">Resume Game</button>
+          <button id="btn-save-game" class="ui-btn" type="button">Save Progress</button>
+          <button id="btn-pause-settings" class="ui-btn" type="button">Settings</button>
+          <button id="btn-return-menu" class="ui-btn danger" type="button">Return to Main Menu</button>
+        </div>
+        <p id="pause-feedback" class="feedback-line" aria-live="polite"></p>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         GAME OVER SCREEN
+         ==================================================================== -->
+    <div id="gameover-screen" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-heading">
+      <div class="modal-box compact end-card gameover-card">
+        <p class="end-eyebrow">SIGNAL LOST // DECEASED</p>
+        <h2 id="gameover-heading" class="end-title gameover-title">YOU DIED</h2>
+        <p id="gameover-reason" class="modal-desc">The darkness claimed another soul inside the facility.</p>
+
+        <div class="end-stats-grid">
+          <div class="end-stat">
+            <span class="hud-label">LEVEL</span>
+            <span id="gameover-level" class="hud-mono">1</span>
+          </div>
+          <div class="end-stat">
+            <span class="hud-label">TIME</span>
+            <span id="gameover-time" class="hud-mono">00:00</span>
+          </div>
+          <div class="end-stat">
+            <span class="hud-label">SCORE</span>
+            <span id="gameover-score" class="hud-mono">0</span>
+          </div>
+          <div class="end-stat">
+            <span class="hud-label">BEST</span>
+            <span id="gameover-best" class="hud-mono">0</span>
+          </div>
+        </div>
+
+        <div class="modal-stack">
+          <button id="btn-retry-level" class="ui-btn primary" type="button">Retry Current Level</button>
+          <button id="btn-gameover-new" class="ui-btn" type="button">Start New Game</button>
+          <button id="btn-gameover-menu" class="ui-btn danger" type="button">Return to Main Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         VICTORY SCREEN
+         ==================================================================== -->
+    <div id="victory-screen" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="victory-heading">
+      <div class="modal-box compact end-card victory-card">
+        <p class="end-eyebrow victory-eyebrow">DAWN BREAKS // SURVIVOR</p>
+        <h2 id="victory-heading" class="end-title victory-title">YOU ESCAPED</h2>
+        <p id="victory-subtitle" class="modal-desc">You survived the night and uncovered the truth behind the facility.</p>
+
+        <div class="end-stats-grid">
+          <div class="end-stat">
+            <span class="hud-label">LEVELS</span>
+            <span class="hud-mono">4 / 4</span>
+          </div>
+          <div class="end-stat">
+            <span class="hud-label">TIME</span>
+            <span id="victory-time" class="hud-mono">00:00</span>
+          </div>
+          <div class="end-stat">
+            <span class="hud-label">SCORE</span>
+            <span id="victory-score" class="hud-mono">0</span>
+          </div>
+          <div class="end-stat">
+            <span class="hud-label">BEST</span>
+            <span id="victory-best" class="hud-mono">0</span>
+          </div>
+        </div>
+
+        <div class="modal-stack">
+          <button id="btn-victory-replay" class="ui-btn primary" type="button">Play Again</button>
+          <button id="btn-victory-menu" class="ui-btn" type="button">Return to Main Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         SETTINGS MODAL
+         ==================================================================== -->
+    <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-heading">
+      <div class="modal-box">
+        <div class="modal-header">
+          <h2 id="settings-heading" class="modal-title">SETTINGS</h2>
+          <button class="modal-close-btn" data-close="modal-settings" type="button" aria-label="Close Settings">&times;</button>
+        </div>
+
+        <div class="modal-content">
+          <div class="setting-item">
+            <label for="setting-master-vol">
+              <span>Master Volume</span>
+              <span id="val-master-vol" class="hud-mono">70%</span>
+            </label>
+            <input id="setting-master-vol" type="range" min="0" max="100" value="70" />
+          </div>
+
+          <div class="setting-item">
+            <label for="setting-music-vol">
+              <span>Horror Ambience &amp; Music</span>
+              <span id="val-music-vol" class="hud-mono">60%</span>
+            </label>
+            <input id="setting-music-vol" type="range" min="0" max="100" value="60" />
+          </div>
+
+          <div class="setting-item">
+            <label for="setting-sfx-vol">
+              <span>Sound Effects</span>
+              <span id="val-sfx-vol" class="hud-mono">80%</span>
+            </label>
+            <input id="setting-sfx-vol" type="range" min="0" max="100" value="80" />
+          </div>
+
+          <div class="setting-item toggle-item">
+            <label for="setting-crt">CRT Scanlines &amp; Vignette</label>
+            <input id="setting-crt" type="checkbox" checked />
+          </div>
+
+          <div class="setting-item toggle-item">
+            <label for="setting-fog">Atmospheric Fog &amp; Dust</label>
+            <input id="setting-fog" type="checkbox" checked />
+          </div>
+
+          <div class="setting-item toggle-item">
+            <label for="setting-touch">Show On-Screen Touch Controls</label>
+            <input id="setting-touch" type="checkbox" />
+          </div>
+
+          <div class="setting-item danger-item">
+            <div>
+              <strong>Clear Saved Progress</strong>
+              <p class="setting-note">Deletes your saved game state from browser LocalStorage.</p>
+            </div>
+            <button id="btn-clear-save" class="ui-btn danger small" type="button">Clear Save</button>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="ui-btn primary small" data-close="modal-settings" type="button">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         HOW TO PLAY MODAL
+         ==================================================================== -->
+    <div id="modal-how-to-play" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="howto-heading">
+      <div class="modal-box">
+        <div class="modal-header">
+          <h2 id="howto-heading" class="modal-title">HOW TO PLAY</h2>
+          <button class="modal-close-btn" data-close="modal-how-to-play" type="button" aria-label="Close How to Play">&times;</button>
+        </div>
+
+        <div class="modal-content">
+          <p class="story-blurb">
+            You wake up trapped inside an abandoned building at midnight. Strange noises echo
+            through the dark corridors. Search for keys, collect batteries to keep your flashlight
+            alive, solve puzzles, avoid the monsters stalking the darkness, and escape.
+          </p>
+
+          <h3 class="sub-heading">Controls</h3>
+          <div class="controls-grid">
+            <div class="control-row"><kbd>W</kbd> / <kbd>&uarr;</kbd><span>Move Up</span></div>
+            <div class="control-row"><kbd>S</kbd> / <kbd>&darr;</kbd><span>Move Down</span></div>
+            <div class="control-row"><kbd>A</kbd> / <kbd>&larr;</kbd><span>Move Left</span></div>
+            <div class="control-row"><kbd>D</kbd> / <kbd>&rarr;</kbd><span>Move Right</span></div>
+            <div class="control-row"><kbd>E</kbd><span>Interact / Pick Up</span></div>
+            <div class="control-row"><kbd>F</kbd><span>Flashlight ON / OFF</span></div>
+            <div class="control-row"><kbd>ESC</kbd><span>Pause Game</span></div>
+          </div>
+
+          <h3 class="sub-heading">Survival Tips</h3>
+          <ul class="tips-list">
+            <li>Turn your flashlight off (<strong>F</strong>) to conserve battery and hide from monsters.</li>
+            <li>Listen for a pounding heartbeat—it warns you when a creature is nearby.</li>
+            <li>Save your progress anytime from the Pause menu.</li>
+          </ul>
+        </div>
+
+        <div class="modal-footer">
+          <button class="ui-btn primary small" data-close="modal-how-to-play" type="button">Understood</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         CREDITS MODAL
+         ==================================================================== -->
+    <div id="modal-credits" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="credits-heading">
+      <div class="modal-box compact">
+        <div class="modal-header">
+          <h2 id="credits-heading" class="modal-title">CREDITS</h2>
+          <button class="modal-close-btn" data-close="modal-credits" type="button" aria-label="Close Credits">&times;</button>
+        </div>
+
+        <div class="modal-content credits-content">
+          <p class="credits-title">THE LAST NIGHT</p>
+          <p class="credits-role">2D Pixel-Art Horror Survival Project</p>
+          <p class="credits-name">BSc Computer Science Development Project</p>
+
+          <div class="credits-divider"></div>
+
+          <p class="credits-role">Built With</p>
+          <p class="credits-name">HTML5 Canvas &bull; CSS3 &bull; JavaScript ES6+ &bull; LocalStorage</p>
+
+          <p class="credits-role">Deployment</p>
+          <p class="credits-name">Static Browser Application &bull; GitHub Pages</p>
+        </div>
+
+        <div class="modal-footer">
+          <button class="ui-btn primary small" data-close="modal-credits" type="button">Close</button>
+        </div>
+      </div>
+    </div>
+  
+    <!-- ====================================================================
+         LORE NOTE READER MODAL
+         ==================================================================== -->
+    <div id="modal-note" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="note-title">
+      <div class="modal-box note-modal-box">
+        <div class="modal-header">
+          <div>
+            <p id="note-eyebrow" class="note-eyebrow">RECOVERED DOCUMENT</p>
+            <h2 id="note-title" class="modal-title">DOCUMENT</h2>
+          </div>
+          <button class="modal-close-btn" data-close="modal-note" type="button" aria-label="Close Note">&times;</button>
+        </div>
+
+        <div class="modal-content">
+          <div id="note-body" class="note-paper"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button id="btn-close-note" class="ui-btn primary small" data-close="modal-note" type="button">Close Note (E / ESC)</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
